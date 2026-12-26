@@ -1886,26 +1886,12 @@ status_t AudioFlinger::setParameters(audio_io_handle_t ioHandle, const String8& 
 
 String8 AudioFlinger::getParameters(audio_io_handle_t ioHandle, const String8& keys) const
 {
-    ALOGVV("getParameters() io %d, keys %s, calling pid %d",
-            ioHandle, keys.c_str(), IPCThreadState::self()->getCallingPid());
-
-    audio_utils::lock_guard _l(mutex());
-
-    if (ioHandle == AUDIO_IO_HANDLE_NONE) {
-        String8 out_s8;
-
-        audio_utils::lock_guard lock(hardwareMutex());
-        for (const auto& [_, audioHwDevice] : mAudioHwDevs) {
-            String8 s;
-            mHardwareStatus = AUDIO_HW_GET_PARAMETER;
-            const sp<DeviceHalInterface>& dev = audioHwDevice->hwDevice();
-            status_t result = dev->getParameters(keys, &s);
-            mHardwareStatus = AUDIO_HW_IDLE;
-            if (result == OK) out_s8 += s;
+        if (ioHandle == AUDIO_IO_HANDLE_NONE && mLock.tryLock() != NO_ERROR) {
+                return String8();
+        } else if (ioHandle == AUDIO_IO_HANDLE_NONE) {
+                mLock.unlock();
         }
-        return out_s8;
-    }
-
+        Mutex::Autolock _l(mLock);
     IAfThreadBase* thread = checkPlaybackThread_l(ioHandle);
     if (thread == NULL) {
         thread = checkRecordThread_l(ioHandle);
