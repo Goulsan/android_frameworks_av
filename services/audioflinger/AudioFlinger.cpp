@@ -1226,27 +1226,12 @@ status_t AudioFlinger::setParameters(audio_io_handle_t ioHandle, const String8& 
 
 String8 AudioFlinger::getParameters(audio_io_handle_t ioHandle, const String8& keys) const
 {
-    ALOGVV("getParameters() io %d, keys %s, calling pid %d",
-            ioHandle, keys.string(), IPCThreadState::self()->getCallingPid());
-
-    Mutex::Autolock _l(mLock);
-
-    if (ioHandle == AUDIO_IO_HANDLE_NONE) {
-        String8 out_s8;
-
-        for (size_t i = 0; i < mAudioHwDevs.size(); i++) {
-            char *s;
-            {
-            AutoMutex lock(mHardwareLock);
-            mHardwareStatus = AUDIO_HW_GET_PARAMETER;
-            audio_hw_device_t *dev = mAudioHwDevs.valueAt(i)->hwDevice();
-            s = dev->get_parameters(dev, keys.string());
-            mHardwareStatus = AUDIO_HW_IDLE;
-            }
-            out_s8 += String8(s ? s : "");
-            free(s);
+        if (ioHandle == AUDIO_IO_HANDLE_NONE && mLock.tryLock() != NO_ERROR) {
+                return String8();
+        } else if (ioHandle == AUDIO_IO_HANDLE_NONE) {
+                mLock.unlock();
         }
-        return out_s8;
+        Mutex::Autolock _l(mLock);
     }
 
     PlaybackThread *playbackThread = checkPlaybackThread_l(ioHandle);
